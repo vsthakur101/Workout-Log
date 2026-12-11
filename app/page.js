@@ -229,7 +229,7 @@ export default function WorkoutLog() {
             {date && <p className="day-label">{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
             <h1>Workout log</h1>
           </div>
-          <label className="date-picker">Workout date<input type="date" value={date} disabled={busy} onChange={event => {
+          <label className="date-picker">Workout date<input type="date" value={date} disabled={busy || !date} onInput={event => {
             if (!event.target.value) return;
             setDate(event.target.value);
             setRemoving(null);
