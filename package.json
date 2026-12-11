@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "dev:phone": "next dev --hostname 127.0.0.1 --experimental-https --experimental-https-key certificates/workout-log-key.pem --experimental-https-cert certificates/workout-log.pem",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1"
   },
