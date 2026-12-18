@@ -101,3 +101,29 @@ main > .empty { margin-top: 1.4rem; }
   nav button { font-size: .875rem; }
   .axis { flex-basis: 3.25rem; padding-right: .45rem; }
 }
+
+/* Plan tabs */
+nav { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+.plan-summary { color: var(--muted); max-width: 46rem; margin: .9rem 0 1.4rem; }
+.plan-stats { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1.4rem; }
+.plan-stats div { border: 1px solid var(--line); border-radius: 8px; padding: .45rem .8rem; }
+.plan-stats dt { font-size: .75rem; color: var(--muted); }
+.plan-stats dd { margin: 0; font-weight: 650; }
+.plan-table { margin-bottom: 1.1rem; }
+.panel.plan-table h2 { margin-bottom: .6rem; }
+.plan-note { color: var(--muted); font-size: .875rem; margin-bottom: .6rem; }
+.table-scroll { overflow-x: auto; }
+.plan-table table { width: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.plan-table th, .plan-table td { text-align: left; padding: .55rem .75rem .55rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+.plan-table thead th { border-top: 0; font-size: .8125rem; color: var(--muted); font-weight: 650; }
+.plan-table tbody th { font-weight: 650; }
+.plan-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.1rem; align-items: start; }
+.plan-sections .panel h2 { margin-bottom: .7rem; font-size: 1.4rem; }
+.plan-sections ul { margin: 0; padding-left: 1.1rem; }
+.plan-sections li + li { margin-top: .4rem; }
+
+@media (max-width: 560px) {
+  .top { flex-direction: column; align-items: flex-start; gap: 0; padding-top: .6rem; }
+  nav { justify-content: flex-start; gap: .9rem; }
+  .plan-table table { font-size: .875rem; }
+}

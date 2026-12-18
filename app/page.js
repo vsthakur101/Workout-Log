@@ -113,6 +113,52 @@ function Progress({ entries, loading }) {
   </>;
 }
 
+function PlanView({ kind }) {
+  const [plan, setPlan] = useState(null);
+  const [failure, setFailure] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setPlan(null);
+    setFailure('');
+    request('/api/plans?kind=' + kind, { signal: controller.signal, cache: 'no-store' })
+      .then(setPlan)
+      .catch(error => { if (!controller.signal.aborted) setFailure(error.message); });
+    return () => controller.abort();
+  }, [kind]);
+
+  if (failure) return <p className="panel empty" role="alert">{failure}</p>;
+  if (!plan) return <p className="panel empty">Loading plan…</p>;
+
+  return <>
+    <h1>{plan.title}</h1>
+    {plan.summary && <p className="plan-summary">{plan.summary}</p>}
+    {plan.stats?.length > 0 && <dl className="plan-stats">
+      {plan.stats.map(stat => <div key={stat.label}><dt>{stat.label}</dt><dd>{stat.value}</dd></div>)}
+    </dl>}
+    {plan.tables?.map(table => <section className="panel plan-table" key={table.heading}>
+      <h2>{table.heading}</h2>
+      {table.note && <p className="plan-note">{table.note}</p>}
+      <div className="table-scroll">
+        <table>
+          <thead><tr>{table.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+          <tbody>{table.rows.map((row, index) => <tr key={index}>
+            {row.map((cell, position) => position === 0
+              ? <th key={position} scope="row">{cell}</th>
+              : <td key={position}>{cell}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>)}
+    {plan.sections?.length > 0 && <div className="plan-sections">
+      {plan.sections.map(section => <section className="panel" key={section.heading}>
+        <h2>{section.heading}</h2>
+        <ul>{section.items.map(item => <li key={item}>{item}</li>)}</ul>
+      </section>)}
+    </div>}
+  </>;
+}
+
 export default function WorkoutLog() {
   const [view, setView] = useState('log');
   const [date, setDate] = useState('');
@@ -217,13 +263,15 @@ export default function WorkoutLog() {
       <nav aria-label="Main navigation">
         <button type="button" aria-current={view === 'log' ? 'page' : undefined} onClick={() => setView('log')}>Daily log</button>
         <button type="button" aria-current={view === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>Progress</button>
+        <button type="button" aria-current={view === 'workout' ? 'page' : undefined} onClick={() => setView('workout')}>Workout plan</button>
+        <button type="button" aria-current={view === 'diet' ? 'page' : undefined} onClick={() => setView('diet')}>Diet plan</button>
       </nav>
     </header>
     <main className="shell">
-      {loadError && <div className="notice" role="alert">{loadError}
+      {view !== 'workout' && view !== 'diet' && loadError && <div className="notice" role="alert">{loadError}
         <button type="button" className="text-button" disabled={busy} onClick={() => refresh()}>Retry</button>
       </div>}
-      {view === 'progress' ? <Progress entries={entries} loading={loading} /> : <>
+      {view === 'workout' || view === 'diet' ? <PlanView kind={view} /> : view === 'progress' ? <Progress entries={entries} loading={loading} /> : <>
         <div className="daily-header">
           <div>
             {date && <p className="day-label">{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
