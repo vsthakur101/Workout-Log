@@ -145,7 +145,7 @@ function PlanView({ kind }) {
           <tbody>{table.rows.map((row, index) => <tr key={index}>
             {row.map((cell, position) => position === 0
               ? <th key={position} scope="row">{cell}</th>
-              : <td key={position}>{cell}</td>)}
+              : <td key={position} data-label={table.columns[position]}>{cell}</td>)}
           </tr>)}</tbody>
         </table>
       </div>
