@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { weightIncreaseRecommendations } from '../lib/progression';
+import { nextStepText, weightIncreaseRecommendations } from '../lib/progression';
 
 const emptySet = () => ({ reps: '', weight: '' });
 const exerciseKey = name => name.toLowerCase();
@@ -33,10 +33,10 @@ function SetSummary({ sets }) {
 
 function IncreaseHint({ recommendation }) {
   if (!recommendation) return null;
-  const { weight, sessions, next } = recommendation;
+  const { weight, step, sessions } = recommendation;
   return <p className="increase-hint">
-    <strong>Time to add weight:</strong> {sessions} sessions in a row at {weight} kg. Try {next} kg next time,
-    if the last set felt RPE 8 or easier.
+    <strong>Ready to progress:</strong> {sessions} sessions in a row at {weight} kg × {step}+ reps.
+    Next time, {nextStepText(recommendation)}, if the last set had 1–2 reps left.
   </p>;
 }
 
@@ -300,10 +300,10 @@ export default function WorkoutLog() {
           }} /></label>
         </div>
         {recommendations.length > 0 && <section className="panel recommendations" aria-labelledby="recommendations-heading">
-          <h2 id="recommendations-heading">Ready to add weight</h2>
-          <p className="recommendations-note">Same top weight for 3+ sessions in a row. Add weight next time if the last set felt RPE 8 or easier; repeat it if it was RPE 9 or you missed reps.</p>
+          <h2 id="recommendations-heading">Ready to progress</h2>
+          <p className="recommendations-note">3+ sessions in a row at the same weight and rep step (3, 5 or 7 reps). Move up only if the last set had 1–2 good reps left; otherwise repeat the step.</p>
           <ul>{recommendations.map(item => <li key={item.key}>
-            <strong>{item.name}</strong> · {item.sessions} sessions at {item.weight} kg → try <strong>{item.next} kg</strong>
+            <strong>{item.name}</strong> · {item.sessions} sessions at {item.weight} kg × {item.step}+ → <strong>{nextStepText(item)}</strong>
           </li>)}</ul>
         </section>}
         <div className="daily-layout">
