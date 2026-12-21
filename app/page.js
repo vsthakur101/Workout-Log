@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { weightIncreaseRecommendations } from '../lib/progression';
 
 const emptySet = () => ({ reps: '', weight: '' });
 const exerciseKey = name => name.toLowerCase();
@@ -28,6 +29,15 @@ function SetSummary({ sets }) {
   return <ol className="set-summary">
     {sets.map((set, index) => <li key={index}><span>Set {index + 1}</span> · {set.reps} reps × {set.weight} kg</li>)}
   </ol>;
+}
+
+function IncreaseHint({ recommendation }) {
+  if (!recommendation) return null;
+  const { weight, sessions, next } = recommendation;
+  return <p className="increase-hint">
+    <strong>Time to add weight:</strong> {sessions} sessions in a row at {weight} kg. Try {next} kg next time,
+    if the last set felt RPE 8 or easier.
+  </p>;
 }
 
 function ProgressChart({ sessions }) {
@@ -78,7 +88,7 @@ function ProgressChart({ sessions }) {
   </div>;
 }
 
-function Progress({ entries, loading }) {
+function Progress({ entries, loading, recommendations }) {
   const [selection, setSelection] = useState('');
   const names = new Map(entries.map(entry => [exerciseKey(entry.exercise), entry.exercise]));
   const options = [...names].sort((a, b) => a[1].localeCompare(b[1]));
@@ -97,6 +107,7 @@ function Progress({ entries, loading }) {
           {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select>
       </label>
+      <IncreaseHint recommendation={recommendations.find(item => item.key === key)} />
       <section className="panel chart-panel" aria-labelledby="chart-heading">
         <h2 id="chart-heading">Heaviest set per session</h2>
         <ProgressChart sessions={sessions} />
@@ -256,6 +267,8 @@ export default function WorkoutLog() {
   }
 
   const dailyEntries = entries.filter(entry => entry.date === date);
+  const recommendations = weightIncreaseRecommendations(entries);
+  const formRecommendation = recommendations.find(item => item.key === exerciseKey(exercise.trim().replace(/\s+/g, ' ')));
 
   return <>
     <header className="top shell">
@@ -271,7 +284,7 @@ export default function WorkoutLog() {
       {view !== 'workout' && view !== 'diet' && loadError && <div className="notice" role="alert">{loadError}
         <button type="button" className="text-button" disabled={busy} onClick={() => refresh()}>Retry</button>
       </div>}
-      {view === 'workout' || view === 'diet' ? <PlanView kind={view} /> : view === 'progress' ? <Progress entries={entries} loading={loading} /> : <>
+      {view === 'workout' || view === 'diet' ? <PlanView kind={view} /> : view === 'progress' ? <Progress entries={entries} loading={loading} recommendations={recommendations} /> : <>
         <div className="daily-header">
           <div>
             {date && <p className="day-label">{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
@@ -286,6 +299,13 @@ export default function WorkoutLog() {
             resetForm();
           }} /></label>
         </div>
+        {recommendations.length > 0 && <section className="panel recommendations" aria-labelledby="recommendations-heading">
+          <h2 id="recommendations-heading">Ready to add weight</h2>
+          <p className="recommendations-note">Same top weight for 3+ sessions in a row. Add weight next time if the last set felt RPE 8 or easier; repeat it if it was RPE 9 or you missed reps.</p>
+          <ul>{recommendations.map(item => <li key={item.key}>
+            <strong>{item.name}</strong> · {item.sessions} sessions at {item.weight} kg → try <strong>{item.next} kg</strong>
+          </li>)}</ul>
+        </section>}
         <div className="daily-layout">
           <section className="panel" aria-labelledby="log-heading">
             <h2 id="log-heading">{editing ? 'Edit exercise' : 'Log an exercise'}</h2>
@@ -294,6 +314,7 @@ export default function WorkoutLog() {
                 <label htmlFor="exercise-name">Exercise</label>
                 <input id="exercise-name" required maxLength={80} pattern=".*\S.*" placeholder="e.g. Bench press"
                   value={exercise} onChange={event => setExercise(event.target.value)} />
+                {!editing && <IncreaseHint recommendation={formRecommendation} />}
                 <div className="set-grid set-head" aria-hidden="true"><span>Set</span><span>Reps</span><span>Weight (kg)</span><span /></div>
                 {sets.map((set, index) => <div className="set-grid set-line" key={index}>
                   <span aria-hidden="true">{index + 1}</span>

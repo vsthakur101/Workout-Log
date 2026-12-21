@@ -137,3 +137,12 @@ nav { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
   .plan-table td { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem; }
   .plan-table td::before { content: attr(data-label); color: var(--muted); font-size: .8125rem; }
 }
+
+/* Weight increase recommendations */
+.recommendations { margin-bottom: 1.15rem; border-color: var(--green); background: #f1f5ef; }
+.panel.recommendations h2 { margin-bottom: .35rem; font-size: 1.4rem; }
+.recommendations-note { color: var(--muted); font-size: .875rem; margin-bottom: .6rem; }
+.recommendations ul { margin: 0; padding-left: 1.1rem; }
+.recommendations li + li { margin-top: .25rem; }
+.increase-hint { margin: .5rem 0 0; padding: .5rem .7rem; border-radius: 7px; background: #f1f5ef; color: var(--green); font-size: .875rem; }
+main > .increase-hint { margin-bottom: 1rem; }
