@@ -38,7 +38,7 @@ input, select {
   width: 100%; min-width: 0; min-height: 42px; padding: .52rem .65rem;
   color: var(--ink); background: #fffdf9; border: 1px solid var(--line); border-radius: 7px;
 }
-label input, label select, label[for] + input { margin-top: .35rem; }
+label input, label select, .suggest { margin-top: .35rem; }
 .date-picker input { width: auto; }
 .set-grid { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) minmax(0, 1.2fr) 2.25rem; gap: .65rem; align-items: center; }
 .set-head { margin: 1.35rem 0 .25rem; font-weight: 650; font-size: .875rem; }
@@ -146,3 +146,13 @@ nav { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
 .recommendations li + li { margin-top: .25rem; }
 .increase-hint { margin: .5rem 0 0; padding: .5rem .7rem; border-radius: 7px; background: #f1f5ef; color: var(--green); font-size: .875rem; }
 main > .increase-hint { margin-bottom: 1rem; }
+
+/* Exercise suggestions */
+.suggest { position: relative; }
+.suggest ul {
+  position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: .25rem;
+  list-style: none; background: #fffdf9; border: 1px solid var(--line); border-radius: 7px;
+  box-shadow: 0 6px 18px rgb(23 23 21 / .12);
+}
+.suggest li { padding: .6rem .5rem; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere; }
+.suggest li:hover, .suggest li[aria-selected="true"] { background: #e6eee4; color: var(--green); }

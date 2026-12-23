@@ -31,6 +31,62 @@ function SetSummary({ sets }) {
   </ol>;
 }
 
+// Logged names containing every typed word; names that start with the typed text come first.
+function matchingNames(names, typed) {
+  const query = exerciseKey(typed.trim());
+  if (!query) return [];
+  const words = query.split(/\s+/);
+  const matches = names.filter(name => words.every(word => exerciseKey(name).includes(word)));
+  if (matches.length === 1 && matches[0] === typed) return [];
+  const rank = name => exerciseKey(name).startsWith(query) ? 0 : 1;
+  return matches.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).slice(0, 6);
+}
+
+function ExerciseInput({ value, names, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const matches = open ? matchingNames(names, value) : [];
+  const expanded = matches.length > 0;
+
+  function close() {
+    setOpen(false);
+    setActive(-1);
+  }
+
+  function pick(name) {
+    onChange(name);
+    close();
+  }
+
+  function handleKey(event) {
+    if (!expanded || event.nativeEvent.isComposing) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActive(current => current < 0 && step < 0 ? matches.length - 1 : (current + step + matches.length) % matches.length);
+    } else if (event.key === 'Enter' && active >= 0) {
+      event.preventDefault();
+      pick(matches[active]);
+    } else if (event.key === 'Escape') {
+      close();
+    }
+  }
+
+  return <div className="suggest">
+    <input id="exercise-name" required maxLength={80} pattern=".*\S.*" placeholder="e.g. Bench press"
+      role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded={expanded}
+      aria-controls="exercise-suggestions"
+      aria-activedescendant={expanded && active >= 0 ? 'exercise-suggestion-' + active : undefined}
+      value={value} onKeyDown={handleKey} onBlur={close}
+      onChange={event => { onChange(event.target.value); setOpen(true); setActive(-1); }} />
+    <ul id="exercise-suggestions" role="listbox" aria-label="Previous exercises" hidden={!expanded}>
+      {matches.map((name, index) => <li key={name} id={'exercise-suggestion-' + index} role="option"
+        aria-selected={index === active}
+        onMouseDown={event => event.preventDefault()} onClick={() => pick(name)}>{name}</li>)}
+    </ul>
+  </div>;
+}
+
 function IncreaseHint({ recommendation }) {
   if (!recommendation) return null;
   const { weight, step, sessions } = recommendation;
@@ -220,12 +276,15 @@ export default function WorkoutLog() {
     setMessage('');
     setError('');
     setBusy(true);
+    // Reuse the spelling already in the log so "leg curl" and "Leg Curl" stay one exercise.
+    const typed = exercise.trim().replace(/\s+/g, ' ');
+    const logged = entries.find(entry => entry.id !== editing && exerciseKey(entry.exercise) === exerciseKey(typed));
     try {
       const saved = await request('/api/workouts', {
         method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: editing, date, exercise,
+          id: editing, date, exercise: logged?.exercise ?? typed,
           sets: sets.map(set => ({ reps: Number(set.reps), weight: Number(set.weight) }))
         })
       });
@@ -267,6 +326,7 @@ export default function WorkoutLog() {
   }
 
   const dailyEntries = entries.filter(entry => entry.date === date);
+  const exerciseNames = [...new Map(entries.map(entry => [exerciseKey(entry.exercise), entry.exercise])).values()];
   const recommendations = weightIncreaseRecommendations(entries);
   const formRecommendation = recommendations.find(item => item.key === exerciseKey(exercise.trim().replace(/\s+/g, ' ')));
 
@@ -312,8 +372,7 @@ export default function WorkoutLog() {
             <form onSubmit={save}>
               <fieldset disabled={busy}>
                 <label htmlFor="exercise-name">Exercise</label>
-                <input id="exercise-name" required maxLength={80} pattern=".*\S.*" placeholder="e.g. Bench press"
-                  value={exercise} onChange={event => setExercise(event.target.value)} />
+                <ExerciseInput value={exercise} names={exerciseNames} onChange={setExercise} />
                 {!editing && <IncreaseHint recommendation={formRecommendation} />}
                 <div className="set-grid set-head" aria-hidden="true"><span>Set</span><span>Reps</span><span>Weight (kg)</span><span /></div>
                 {sets.map((set, index) => <div className="set-grid set-line" key={index}>
