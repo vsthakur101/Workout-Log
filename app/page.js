@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { LIFTS, nextTest } from '../lib/one-rep-max';
 import { nextStepText, weightIncreaseRecommendations } from '../lib/progression';
 
 const emptySet = () => ({ reps: '', weight: '' });
@@ -226,6 +227,127 @@ function PlanView({ kind }) {
   </>;
 }
 
+const fullDate = date => formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' });
+const liftName = key => LIFTS.find(lift => lift.key === key).name;
+
+function TestReminder({ test, onOpen }) {
+  const { date, daysLeft, missing } = test;
+  const when = daysLeft > 1 ? 'in ' + daysLeft + ' days' : daysLeft === 1 ? 'tomorrow' : daysLeft === 0 ? 'today' : 'overdue';
+  return <section className="panel recommendations" aria-labelledby="test-heading">
+    <h2 id="test-heading">1RM test {when}</h2>
+    <p>Your 3-month test date is {fullDate(date)}. Still to log: <strong>{missing.map(lift => lift.name).join(', ')}</strong>.</p>
+    {onOpen && <button type="button" className="text-button" onClick={onOpen}>Log 1RM</button>}
+  </section>;
+}
+
+function OneRepMax({ maxes, test, loadError, onRetry, onSaved, onRemoved }) {
+  const [lift, setLift] = useState(test?.remind ? test.missing[0].key : LIFTS[0].key);
+  const [weight, setWeight] = useState('');
+  const [date, setDate] = useState(localDate);
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  if (loadError) return <div className="notice" role="alert">{loadError}
+    <button type="button" className="text-button" onClick={onRetry}>Retry</button>
+  </div>;
+  if (!maxes) return <p className="panel empty">Loading 1RMs…</p>;
+
+  // `maxes` is newest first, so the first two per lift are the latest and the one before it.
+  const latest = LIFTS.map(({ key, name }) => {
+    const [current, previous] = maxes.filter(max => max.lift === key);
+    return { key, name, current, change: previous && Math.round((current.weight - previous.weight) * 100) / 100 };
+  });
+  const total = latest.every(item => item.current) &&
+    Math.round(latest.reduce((sum, item) => sum + item.current.weight, 0) * 100) / 100;
+
+  async function run(action) {
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      await action();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(event) {
+    event.preventDefault();
+    run(async () => {
+      const saved = await request('/api/maxes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lift, date, weight: Number(weight) })
+      });
+      onSaved(saved);
+      setWeight('');
+      setMessage(liftName(saved.lift) + ' 1RM saved: ' + saved.weight + ' kg.');
+    });
+  }
+
+  function remove(max) {
+    run(async () => {
+      await request('/api/maxes?id=' + encodeURIComponent(max.id), { method: 'DELETE' });
+      onRemoved(max.id);
+      setRemoving(null);
+      setMessage(liftName(max.lift) + ' 1RM removed.');
+    });
+  }
+
+  return <>
+    <h1>One-rep max</h1>
+    <p className="plan-summary">{test.remind ? 'Test all three lifts, on separate days if you can.'
+      : 'Next test: ' + fullDate(test.date) + '. A reminder appears in the app 3 days before.'}</p>
+    {test.remind && <TestReminder test={test} />}
+    <dl className="plan-stats">
+      {latest.map(item => <div key={item.key}><dt>{item.name}</dt><dd>
+        {item.current ? item.current.weight + ' kg' : 'Not logged'}
+        {item.change ? <span className={item.change > 0 ? 'max-change' : 'max-change down'}> {item.change > 0 ? '+' : '−'}{Math.abs(item.change)} kg</span> : null}
+      </dd></div>)}
+      {total && <div><dt>Total</dt><dd>{total} kg</dd></div>}
+    </dl>
+    <div className="daily-layout">
+      <section className="panel" aria-labelledby="max-form-heading">
+        <h2 id="max-form-heading">Log a 1RM</h2>
+        <form onSubmit={save}>
+          <fieldset disabled={busy} className="max-form">
+            <label>Lift<select value={lift} onChange={event => setLift(event.target.value)}>
+              {LIFTS.map(({ key, name }) => <option key={key} value={key}>{name}</option>)}
+            </select></label>
+            <label>Weight (kg)<input type="number" min="0.25" max="1000" step="any" required
+              value={weight} onChange={event => setWeight(event.target.value)} /></label>
+            <label>Test date<input type="date" required max={localDate()}
+              value={date} onChange={event => setDate(event.target.value)} /></label>
+            <button className="primary" type="submit">{busy ? 'Working…' : 'Save 1RM'}</button>
+          </fieldset>
+        </form>
+        <p className="max-note">Log one clean rep at full range, with the safety pins set. To correct a number, save the same lift and date again.</p>
+        {error && <p role="alert" className="error">{error}</p>}
+        {message && <p role="status" className="status">{message}</p>}
+      </section>
+      <section className="panel" aria-labelledby="max-history-heading">
+        <h2 id="max-history-heading">History</h2>
+        {!maxes.length && <p className="empty">No 1RMs logged yet.</p>}
+        {maxes.map(max => <article className="daily-entry" key={max.id}>
+          <h3>{liftName(max.lift)} · {max.weight} kg</h3>
+          <p className="empty"><time dateTime={max.date}>{fullDate(max.date)}</time></p>
+          <div className="entry-actions">
+            {removing === max.id ? <>
+              <span>Remove this 1RM?</span>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => remove(max)}>Remove</button>
+              <button type="button" className="text-button" disabled={busy} onClick={() => setRemoving(null)}>Cancel</button>
+            </> : <button type="button" className="text-button danger" disabled={busy} onClick={() => setRemoving(max.id)}>Remove</button>}
+          </div>
+        </article>)}
+      </section>
+    </div>
+  </>;
+}
+
 export default function WorkoutLog() {
   const [view, setView] = useState('log');
   const [date, setDate] = useState('');
@@ -239,6 +361,17 @@ export default function WorkoutLog() {
   const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [maxes, setMaxes] = useState(null);
+  const [maxesError, setMaxesError] = useState('');
+
+  async function refreshMaxes(signal) {
+    setMaxesError('');
+    try {
+      setMaxes(await request('/api/maxes', { signal, cache: 'no-store' }));
+    } catch (failure) {
+      if (!signal?.aborted) setMaxesError(failure.message);
+    }
+  }
 
   async function refresh(signal) {
     setLoading(true);
@@ -256,6 +389,7 @@ export default function WorkoutLog() {
     const controller = new AbortController();
     setDate(localDate());
     refresh(controller.signal);
+    refreshMaxes(controller.signal);
     return () => controller.abort();
   }, []);
 
@@ -326,6 +460,7 @@ export default function WorkoutLog() {
   }
 
   const dailyEntries = entries.filter(entry => entry.date === date);
+  const test = maxes && nextTest(maxes, localDate());
   const exerciseNames = [...new Map(entries.map(entry => [exerciseKey(entry.exercise), entry.exercise])).values()];
   const recommendations = weightIncreaseRecommendations(entries);
   const formRecommendation = recommendations.find(item => item.key === exerciseKey(exercise.trim().replace(/\s+/g, ' ')));
@@ -336,15 +471,20 @@ export default function WorkoutLog() {
       <nav aria-label="Main navigation">
         <button type="button" aria-current={view === 'log' ? 'page' : undefined} onClick={() => setView('log')}>Daily log</button>
         <button type="button" aria-current={view === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>Progress</button>
+        <button type="button" aria-current={view === 'max' ? 'page' : undefined} onClick={() => setView('max')}>1RM</button>
         <button type="button" aria-current={view === 'workout' ? 'page' : undefined} onClick={() => setView('workout')}>Workout plan</button>
         <button type="button" aria-current={view === 'diet' ? 'page' : undefined} onClick={() => setView('diet')}>Diet plan</button>
       </nav>
     </header>
     <main className="shell">
-      {view !== 'workout' && view !== 'diet' && loadError && <div className="notice" role="alert">{loadError}
+      {(view === 'log' || view === 'progress') && loadError && <div className="notice" role="alert">{loadError}
         <button type="button" className="text-button" disabled={busy} onClick={() => refresh()}>Retry</button>
       </div>}
-      {view === 'workout' || view === 'diet' ? <PlanView kind={view} /> : view === 'progress' ? <Progress entries={entries} loading={loading} recommendations={recommendations} /> : <>
+      {view === 'workout' || view === 'diet' ? <PlanView kind={view} /> : view === 'max' ? <OneRepMax maxes={maxes} test={test} loadError={maxesError}
+        onRetry={() => refreshMaxes()}
+        onSaved={saved => setMaxes(items => [saved, ...items.filter(item => item.id !== saved.id)]
+          .sort((a, b) => byDate(a, b) || a.lift.localeCompare(b.lift)))}
+        onRemoved={id => setMaxes(items => items.filter(item => item.id !== id))} /> : view === 'progress' ? <Progress entries={entries} loading={loading} recommendations={recommendations} /> : <>
         <div className="daily-header">
           <div>
             {date && <p className="day-label">{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
@@ -359,6 +499,7 @@ export default function WorkoutLog() {
             resetForm();
           }} /></label>
         </div>
+        {test?.remind && <TestReminder test={test} onOpen={() => setView('max')} />}
         {recommendations.length > 0 && <section className="panel recommendations" aria-labelledby="recommendations-heading">
           <h2 id="recommendations-heading">Ready to progress</h2>
           <p className="recommendations-note">3+ sessions in a row at the same weight and rep step (3, 5 or 7 reps). Move up only if the last set had 1–2 good reps left; otherwise repeat the step.</p>
